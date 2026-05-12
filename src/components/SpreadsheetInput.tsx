@@ -1,23 +1,25 @@
 import {
   DataEditor,
   GridCellKind,
+  type CompactSelection,
+  type EditListItem,
   type EditableGridCell,
   type GridCell,
   type GridColumn,
   type GridSelection,
   type Item,
+  type Rectangle,
 } from "@glideapps/glide-data-grid";
-import { Clipboard, Eraser, FlaskConical, TableProperties } from "lucide-react";
+import { Eraser, FlaskConical } from "lucide-react";
 import { useCallback, useMemo } from "react";
 import type { GridRow, RawGridRow } from "../types";
-import { parseDelimitedText, rowHasIssue, rowsFromMatrix } from "../data/parseData";
+import { parseDelimitedText, rowHasIssue } from "../data/parseData";
 
 type SpreadsheetInputProps = {
   rows: GridRow[];
   rawRows: RawGridRow[];
   onRowsChange: (rows: RawGridRow[]) => void;
   onLoadSample: () => void;
-  onLoadLargeSample: () => void;
   onClear: () => void;
 };
 
@@ -28,7 +30,6 @@ export function SpreadsheetInput({
   rawRows,
   onRowsChange,
   onLoadSample,
-  onLoadLargeSample,
   onClear,
 }: SpreadsheetInputProps) {
   const columns = useMemo<GridColumn[]>(
@@ -43,23 +44,29 @@ export function SpreadsheetInput({
 
   const getCellContent = useCallback(
     ([col, rowIndex]: Item): GridCell => {
-      const row = rows[rowIndex] ?? rawRows[rowIndex];
-      const value = col === 0 ? row?.xRaw ?? "" : row?.yRaw ?? "";
+      const rawRow = rawRows[rowIndex];
+      const validatedRow = rows[rowIndex];
+      const value =
+        col === 0
+          ? rawRow?.xRaw ?? validatedRow?.xRaw ?? ""
+          : rawRow?.yRaw ?? validatedRow?.yRaw ?? "";
       const columnKey = col === 0 ? "x" : "y";
-      const hasError = row && "issues" in row ? rowHasIssue(row, columnKey, "error") : false;
-      const hasWarning = row && "issues" in row ? rowHasIssue(row, columnKey, "warning") : false;
+      const hasError = validatedRow ? rowHasIssue(validatedRow, columnKey, "error") : false;
+      const hasWarning = validatedRow ? rowHasIssue(validatedRow, columnKey, "warning") : false;
       return {
         kind: GridCellKind.Text,
         data: value,
         displayData: value,
         allowOverlay: true,
+        readonly: false,
+        activationBehaviorOverride: "single-click",
         copyData: value,
         contentAlign: "right",
         themeOverride: hasError
           ? {
-              bgCell: "#3b1719",
-              textDark: "#ffd6d6",
-              accentColor: "#ff6b6b",
+              bgCell: "#3a2f12",
+              textDark: "#ffe8a3",
+              accentColor: "#eab308",
             }
           : hasWarning
             ? {
@@ -73,14 +80,21 @@ export function SpreadsheetInput({
     [rawRows, rows],
   );
 
-  const writeCell = useCallback(
+  const setCellValue = useCallback(
     (currentRows: RawGridRow[], col: number, rowIndex: number, value: string): RawGridRow[] => {
+      if (col < 0 || col > 1 || rowIndex < 0) return currentRows;
       const next = ensureRows(currentRows, rowIndex + 1);
       const row = next[rowIndex];
       next[rowIndex] = col === 0 ? { ...row, xRaw: value } : { ...row, yRaw: value };
-      return trimTrailingEmptyRows(next);
+      return next;
     },
     [],
+  );
+
+  const writeCell = useCallback(
+    (currentRows: RawGridRow[], col: number, rowIndex: number, value: string): RawGridRow[] =>
+      trimTrailingEmptyRows(setCellValue(currentRows, col, rowIndex, value)),
+    [setCellValue],
   );
 
   const onCellEdited = useCallback(
@@ -88,6 +102,18 @@ export function SpreadsheetInput({
       onRowsChange(writeCell(rawRows, col, rowIndex, cellToString(newValue)));
     },
     [onRowsChange, rawRows, writeCell],
+  );
+
+  const onCellsEdited = useCallback(
+    (edits: readonly EditListItem[]) => {
+      let next = [...rawRows];
+      for (const edit of edits) {
+        next = setCellValue(next, edit.location[0], edit.location[1], cellToString(edit.value));
+      }
+      onRowsChange(trimTrailingEmptyRows(next));
+      return true;
+    },
+    [onRowsChange, rawRows, setCellValue],
   );
 
   const onPaste = useCallback(
@@ -99,37 +125,38 @@ export function SpreadsheetInput({
       let next = [...rawRows];
       parsed.forEach((row, rowOffset) => {
         row.slice(0, 2).forEach((value, colOffset) => {
-          next = writeCell(next, target[0] + colOffset, target[1] + rowOffset, value);
+          next = setCellValue(next, target[0] + colOffset, target[1] + rowOffset, value);
         });
       });
       onRowsChange(trimTrailingEmptyRows(next));
       return false;
     },
-    [onRowsChange, rawRows, writeCell],
+    [onRowsChange, rawRows, setCellValue],
   );
 
   const onDelete = useCallback(
     (selection: GridSelection) => {
-      const range = selection.current?.range;
-      if (!range) return true;
       let next = [...rawRows];
-      for (let row = range.y; row < range.y + range.height; row += 1) {
-        for (let col = range.x; col < range.x + range.width; col += 1) {
-          next = writeCell(next, col, row, "");
+      const clearRange = (range: Rectangle) => {
+        for (let row = range.y; row < range.y + range.height; row += 1) {
+          for (let col = range.x; col < range.x + range.width; col += 1) {
+            next = setCellValue(next, col, row, "");
+          }
         }
-      }
-      onRowsChange(trimTrailingEmptyRows(next));
-      return true;
-    },
-    [onRowsChange, rawRows, writeCell],
-  );
+      };
 
-  async function pasteFromClipboard() {
-    const text = await navigator.clipboard.readText();
-    if (!text.trim()) return;
-    const nextRows = rowsFromMatrix(parseDelimitedText(text), 1);
-    onRowsChange(nextRows);
-  }
+      if (selection.current) {
+        clearRange(selection.current.range);
+        selection.current.rangeStack.forEach(clearRange);
+      }
+      forEachSelectionIndex(selection.rows, (row) => clearRange({ x: 0, y: row, width: 2, height: 1 }));
+      forEachSelectionIndex(selection.columns, (col) => clearRange({ x: col, y: 0, width: 1, height: rawRows.length }));
+
+      onRowsChange(trimTrailingEmptyRows(next));
+      return false;
+    },
+    [onRowsChange, rawRows, setCellValue],
+  );
 
   return (
     <section className="panel input-panel">
@@ -139,17 +166,9 @@ export function SpreadsheetInput({
           <p>Paste x-y columns from Excel, CSV, or a spreadsheet.</p>
         </div>
         <div className="button-row">
-          <button type="button" className="icon-button" onClick={pasteFromClipboard}>
-            <Clipboard size={16} />
-            <span>Paste</span>
-          </button>
           <button type="button" className="icon-button" onClick={onLoadSample}>
             <FlaskConical size={16} />
             <span>Sample</span>
-          </button>
-          <button type="button" className="icon-button" onClick={onLoadLargeSample}>
-            <TableProperties size={16} />
-            <span>100k</span>
           </button>
           <button type="button" className="icon-button danger" onClick={onClear}>
             <Eraser size={16} />
@@ -171,7 +190,10 @@ export function SpreadsheetInput({
           headerHeight={28}
           freezeColumns={0}
           getCellsForSelection
+          editOnType
+          cellActivationBehavior="single-click"
           onCellEdited={onCellEdited}
+          onCellsEdited={onCellsEdited}
           onPaste={onPaste}
           onDelete={onDelete}
           theme={{
@@ -193,6 +215,10 @@ export function SpreadsheetInput({
       </div>
     </section>
   );
+}
+
+function forEachSelectionIndex(selection: CompactSelection, callback: (index: number) => void) {
+  for (const index of selection) callback(index);
 }
 
 function ensureRows(rows: RawGridRow[], minRows: number): RawGridRow[] {

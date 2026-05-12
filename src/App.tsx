@@ -1,9 +1,9 @@
 import { Activity, Copy, Play, RotateCcw, Sigma } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { MathBlock } from "./components/MathBlock";
 import { PublicationGraph } from "./components/PublicationGraph";
 import { SpreadsheetInput } from "./components/SpreadsheetInput";
-import { createHundredThousandRows, createSampleRows } from "./data/sample";
+import { createSampleRows } from "./data/sample";
 import { FIT_MODELS, getFitModel } from "./fit/models";
 import { autoOutputRange, generateCurvePoints, generatedPointCount } from "./fit/range";
 import {
@@ -36,6 +36,10 @@ const initialDataset: ValidatedDataset = {
   yMax: null,
 };
 
+type RangeKey = "start" | "end" | "step";
+type RangeDraft = Record<RangeKey, string>;
+type RangeIssues = Partial<Record<RangeKey, string>>;
+
 export default function App() {
   const [rawRows, setRawRows] = useState<RawGridRow[]>(() => createSampleRows());
   const [gridRows, setGridRows] = useState<GridRow[]>([]);
@@ -50,6 +54,8 @@ export default function App() {
     step: null,
     isCustom: false,
   });
+  const [rangeDraft, setRangeDraft] = useState<RangeDraft>({ start: "", end: "", step: "" });
+  const [rangeIssues, setRangeIssues] = useState<RangeIssues>({});
   const [copyTarget, setCopyTarget] = useState<CopyTarget>("curve-data");
   const [copyFormat, setCopyFormat] = useState<CopyFormat>("spreadsheet");
   const [copyStatus, setCopyStatus] = useState("");
@@ -58,9 +64,17 @@ export default function App() {
   const latestRequestRef = useRef(0);
 
   const selectedModel = useMemo(() => getFitModel(selectedModelId), [selectedModelId]);
-  const curvePoints = useMemo(() => generateCurvePoints(outputRange, fitResult), [fitResult, outputRange]);
-  const rangePointCount = useMemo(() => generatedPointCount(outputRange), [outputRange]);
-  const graphError = dataset.invalidCells.length > 0 ? "Fix invalid cells before graphing." : fitError;
+  const rangeErrorMessage = useMemo(() => firstRangeIssue(rangeIssues), [rangeIssues]);
+  const curvePoints = useMemo(
+    () => (rangeErrorMessage ? [] : generateCurvePoints(outputRange, fitResult)),
+    [fitResult, outputRange, rangeErrorMessage],
+  );
+  const rangePointCount = useMemo(
+    () => (rangeErrorMessage ? 0 : generatedPointCount(outputRange)),
+    [outputRange, rangeErrorMessage],
+  );
+  const graphError =
+    dataset.invalidCells.length > 0 ? "Fix invalid cells before graphing." : rangeErrorMessage ?? fitError;
 
   const runCompute = useCallback(
     (runFit: boolean) => {
@@ -103,7 +117,7 @@ export default function App() {
   useEffect(() => {
     if (dataset.validPoints.length === 0) return;
     if (outputRange.isCustom && outputRange.start !== null && outputRange.end !== null && outputRange.step !== null) return;
-    setOutputRange(autoOutputRange(dataset.validPoints, selectedModel.defaultPointCount));
+    applyOutputRange(autoOutputRange(dataset.validPoints, selectedModel.defaultPointCount), false);
   }, [dataset.validPoints, outputRange.end, outputRange.isCustom, outputRange.start, outputRange.step, selectedModel.defaultPointCount]);
 
   useEffect(() => {
@@ -111,16 +125,26 @@ export default function App() {
     if (!options.includes(copyFormat)) setCopyFormat(options[0]);
   }, [copyFormat, copyTarget]);
 
-  function updateRange(key: keyof Pick<OutputRange, "start" | "end" | "step">, value: string) {
-    setOutputRange((current) => ({
-      ...current,
-      [key]: value.trim() === "" ? null : Number(value),
-      isCustom: true,
-    }));
+  function applyOutputRange(range: OutputRange, isCustom: boolean) {
+    const nextRange = { ...range, isCustom };
+    setOutputRange(nextRange);
+    setRangeDraft(formatRangeDraft(nextRange));
+    setRangeIssues({});
+  }
+
+  function updateRangeDraft(key: RangeKey, value: string) {
+    setRangeDraft((current) => ({ ...current, [key]: value }));
+  }
+
+  function commitRangeDraft() {
+    const result = parseRangeDraft(rangeDraft);
+    setRangeIssues(result.issues);
+    if (Object.keys(result.issues).length > 0 || !result.range) return;
+    setOutputRange(result.range);
   }
 
   function resetAutoRange() {
-    setOutputRange(autoOutputRange(dataset.validPoints, selectedModel.defaultPointCount));
+    applyOutputRange(autoOutputRange(dataset.validPoints, selectedModel.defaultPointCount), false);
   }
 
   async function copyPayload() {
@@ -155,7 +179,6 @@ export default function App() {
             rawRows={rawRows}
             onRowsChange={setRawRows}
             onLoadSample={() => setRawRows(createSampleRows())}
-            onLoadLargeSample={() => setRawRows(createHundredThousandRows())}
             onClear={() => setRawRows([{ id: 1, xRaw: "", yRaw: "" }])}
           />
           <section className="panel controls-panel">
@@ -183,32 +206,44 @@ export default function App() {
               <label>
                 start
                 <input
-                  value={outputRange.start ?? ""}
+                  className={rangeIssues.start ? "range-input invalid" : "range-input"}
+                  value={rangeDraft.start}
                   inputMode="decimal"
-                  onChange={(event) => updateRange("start", event.target.value)}
+                  onChange={(event) => updateRangeDraft("start", event.target.value)}
+                  onBlur={commitRangeDraft}
+                  onKeyDown={(event) => handleRangeKeyDown(event, commitRangeDraft)}
+                  title={rangeIssues.start}
                 />
               </label>
               <label>
                 end
                 <input
-                  value={outputRange.end ?? ""}
+                  className={rangeIssues.end ? "range-input invalid" : "range-input"}
+                  value={rangeDraft.end}
                   inputMode="decimal"
-                  onChange={(event) => updateRange("end", event.target.value)}
+                  onChange={(event) => updateRangeDraft("end", event.target.value)}
+                  onBlur={commitRangeDraft}
+                  onKeyDown={(event) => handleRangeKeyDown(event, commitRangeDraft)}
+                  title={rangeIssues.end}
                 />
               </label>
               <label>
                 step
                 <input
-                  value={outputRange.step ?? ""}
+                  className={rangeIssues.step ? "range-input invalid" : "range-input"}
+                  value={rangeDraft.step}
                   inputMode="decimal"
-                  onChange={(event) => updateRange("step", event.target.value)}
+                  onChange={(event) => updateRangeDraft("step", event.target.value)}
+                  onBlur={commitRangeDraft}
+                  onKeyDown={(event) => handleRangeKeyDown(event, commitRangeDraft)}
+                  title={rangeIssues.step}
                 />
               </label>
               <button type="button" className="secondary-button" onClick={resetAutoRange}>
                 <RotateCcw size={15} />
                 Auto Range
               </button>
-              <div className="range-count">{rangePointCount.toLocaleString()} curve points</div>
+              <div className="range-count">{rangeErrorMessage ?? `${rangePointCount.toLocaleString()} curve points`}</div>
             </div>
             <MathBlock latex={selectedModel.equationLatex} compact />
           </section>
@@ -302,6 +337,72 @@ export default function App() {
       </main>
     </div>
   );
+}
+
+function parseRangeDraft(draft: RangeDraft): { range: OutputRange | null; issues: RangeIssues } {
+  const issues: RangeIssues = {};
+  const start = parseRangeNumber("start", draft.start, issues);
+  const end = parseRangeNumber("end", draft.end, issues);
+  const step = parseRangeNumber("step", draft.step, issues);
+
+  if (step !== null && step <= 0) {
+    issues.step = "Step must be greater than 0.";
+  }
+  if (start !== null && end !== null && start > end) {
+    issues.start = "Start must be less than or equal to end.";
+    issues.end = "End must be greater than or equal to start.";
+  }
+
+  if (Object.keys(issues).length > 0 || start === null || end === null || step === null) {
+    return { range: null, issues };
+  }
+
+  return {
+    range: {
+      start,
+      end,
+      step,
+      isCustom: true,
+    },
+    issues,
+  };
+}
+
+function parseRangeNumber(key: RangeKey, value: string, issues: RangeIssues): number | null {
+  const trimmed = value.trim();
+  if (trimmed === "") {
+    issues[key] = `${rangeLabel(key)} is required.`;
+    return null;
+  }
+  const parsed = Number(trimmed);
+  if (!Number.isFinite(parsed)) {
+    issues[key] = `${rangeLabel(key)} must be numeric.`;
+    return null;
+  }
+  return parsed;
+}
+
+function formatRangeDraft(range: OutputRange): RangeDraft {
+  return {
+    start: range.start === null ? "" : String(range.start),
+    end: range.end === null ? "" : String(range.end),
+    step: range.step === null ? "" : String(range.step),
+  };
+}
+
+function firstRangeIssue(issues: RangeIssues): string | null {
+  return issues.start ?? issues.end ?? issues.step ?? null;
+}
+
+function rangeLabel(key: RangeKey): string {
+  return key === "start" ? "Start" : key === "end" ? "End" : "Step";
+}
+
+function handleRangeKeyDown(event: KeyboardEvent<HTMLInputElement>, commit: () => void) {
+  if (event.key === "Enter") {
+    event.currentTarget.blur();
+    commit();
+  }
 }
 
 function DatasetStatus({ dataset, isComputing }: { dataset: ValidatedDataset; isComputing: boolean }) {

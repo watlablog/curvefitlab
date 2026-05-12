@@ -269,6 +269,12 @@ button:disabled {
   padding: 5px 8px;
 }
 
+.control-grid input.invalid {
+  border-color: rgba(234, 179, 8, 0.72);
+  color: #ffe8a3;
+  background: #3a2f12;
+}
+
 .range-count {
   color: #9fb0c7;
   font-size: 11px;

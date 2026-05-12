@@ -13,7 +13,7 @@ type GraphProps = {
 
 const GRAPH_WIDTH = 720;
 const GRAPH_HEIGHT = 720;
-const MARGIN = { left: 78, right: 56, top: 34, bottom: 68 };
+const MARGIN = { left: 78, right: 56, top: 58, bottom: 68 };
 
 export function PublicationGraph({ points, fitCurve, fitResult, error }: GraphProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -100,7 +100,8 @@ function AxesOverlay({
   const ty = (y: number) => scaleY(y, height, scale.bounds);
   const plotW = width - MARGIN.left - MARGIN.right;
   const plotH = height - MARGIN.top - MARGIN.bottom;
-  const legendX = width - MARGIN.right - (hasFit ? 158 : 82);
+  const legendX = MARGIN.left;
+  const legendY = MARGIN.top - 24;
 
   return (
     <g className="plot-axis">
@@ -141,8 +142,8 @@ function AxesOverlay({
         y
       </text>
       <g className="legend">
-        <circle cx={legendX} cy={MARGIN.top + 20} r="3.5" fill="#111" fillOpacity="0.56" />
-        <text x={legendX + 13} y={MARGIN.top + 24}>
+        <circle cx={legendX} cy={legendY} r="3.5" fill="#111" fillOpacity="0.56" />
+        <text x={legendX + 13} y={legendY + 4}>
           data
         </text>
         {hasFit ? (
@@ -150,12 +151,12 @@ function AxesOverlay({
             <line
               x1={legendX + 63}
               x2={legendX + 100}
-              y1={MARGIN.top + 20}
-              y2={MARGIN.top + 20}
+              y1={legendY}
+              y2={legendY}
               stroke="#c52828"
               strokeWidth="2"
             />
-            <text x={legendX + 110} y={MARGIN.top + 24}>
+            <text x={legendX + 110} y={legendY + 4}>
               fit
             </text>
           </>
@@ -271,7 +272,7 @@ function createPlotSvg(
     fitCurve.length > 1
       ? `<polyline points="${fitCurve.map((point) => `${tx(point.x)},${ty(point.y)}`).join(" ")}" fill="none" stroke="#c52828" stroke-width="2"/>`
       : "";
-  const legend = createLegendSvg(width, fitCurve.length > 1);
+  const legend = createLegendSvg(fitCurve.length > 1);
 
   const axes = [
     `<rect x="${MARGIN.left}" y="${MARGIN.top}" width="${plotW}" height="${plotH}" fill="none" stroke="#111" stroke-width="1.2"/>`,
@@ -285,7 +286,7 @@ function createPlotSvg(
     }),
     `<text x="${width / 2}" y="${height - 18}" text-anchor="middle" font-size="18">x</text>`,
     `<text x="22" y="${height / 2}" text-anchor="middle" font-size="18" transform="rotate(-90 22 ${height / 2})">y</text>`,
-    `<text x="${MARGIN.left}" y="24" font-size="16">${escapeHtml(fitResult?.modelName ?? "CurvefitLab")}</text>`,
+    fitResult ? `<text x="${width - MARGIN.right}" y="24" font-size="16" text-anchor="end">${escapeHtml(fitResult.modelName)}</text>` : "",
   ].join("");
 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
@@ -299,16 +300,17 @@ ${legend}
 </svg>`;
 }
 
-function createLegendSvg(width: number, hasFit: boolean): string {
-  const legendX = width - MARGIN.right - (hasFit ? 158 : 82);
+function createLegendSvg(hasFit: boolean): string {
+  const legendX = MARGIN.left;
+  const legendY = MARGIN.top - 24;
   const parts = [
-    `<circle cx="${legendX}" cy="${MARGIN.top + 20}" r="3.5" fill="#111" fill-opacity="0.56"/>`,
-    `<text x="${legendX + 13}" y="${MARGIN.top + 24}">data</text>`,
+    `<circle cx="${legendX}" cy="${legendY}" r="3.5" fill="#111" fill-opacity="0.56"/>`,
+    `<text x="${legendX + 13}" y="${legendY + 4}">data</text>`,
   ];
   if (hasFit) {
     parts.push(
-      `<line x1="${legendX + 63}" x2="${legendX + 100}" y1="${MARGIN.top + 20}" y2="${MARGIN.top + 20}" stroke="#c52828" stroke-width="2"/>`,
-      `<text x="${legendX + 110}" y="${MARGIN.top + 24}">fit</text>`,
+      `<line x1="${legendX + 63}" x2="${legendX + 100}" y1="${legendY}" y2="${legendY}" stroke="#c52828" stroke-width="2"/>`,
+      `<text x="${legendX + 110}" y="${legendY + 4}">fit</text>`,
     );
   }
   return parts.join("");
