@@ -53,6 +53,11 @@ export type FitMetrics = {
   maxAbsResidual: number;
 };
 
+export type AxisLabels = {
+  x: string;
+  y: string;
+};
+
 export type FitParameter = {
   key: string;
   labelText: string;
@@ -70,6 +75,7 @@ export type ResidualRow = {
 export type FitResult = {
   modelId: string;
   modelName: string;
+  axisLabels: AxisLabels;
   params: FitParameter[];
   metrics: FitMetrics;
   residuals: ResidualRow[];
@@ -84,6 +90,7 @@ export type FitModel = {
   id: string;
   name: string;
   description: string;
+  axisLabels: AxisLabels;
   equationText: string;
   equationLatex: string;
   parameterDefinitions: Array<{

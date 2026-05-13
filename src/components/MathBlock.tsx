@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 
 let mathJaxLoading: Promise<void> | null = null;
+let mathJaxRenderQueue: Promise<unknown> = Promise.resolve();
 
 function loadMathJax(): Promise<void> {
-  if (window.MathJax?.typesetPromise) return Promise.resolve();
+  if (window.MathJax?.tex2svg && window.MathJax.startup?.adaptor) return Promise.resolve();
   if (!mathJaxLoading) {
     window.MathJax = {
       tex: {
@@ -13,42 +14,56 @@ function loadMathJax(): Promise<void> {
         ],
         displayMath: [["\\[", "\\]"]],
       },
-      chtml: {
-        scale: 1,
+      svg: {
+        fontCache: "local",
       },
       startup: {
         typeset: false,
       },
     };
-    mathJaxLoading = import("mathjax/tex-chtml-nofont.js")
+    mathJaxLoading = import("mathjax/tex-svg-nofont.js")
       .then(() => window.MathJax?.startup?.promise)
       .then(() => {
-        if (!window.MathJax?.typesetPromise) {
-          throw new Error("MathJax did not expose typesetPromise.");
+        if (!window.MathJax?.tex2svg || !window.MathJax.startup?.adaptor) {
+          throw new Error("MathJax did not expose SVG rendering APIs.");
         }
       });
   }
   return mathJaxLoading;
 }
 
+function renderLatex(latex: string): Promise<string> {
+  const render = mathJaxRenderQueue.then(async () => {
+    await loadMathJax();
+    const node = window.MathJax?.tex2svg?.(latex, { display: true });
+    const adaptor = window.MathJax?.startup?.adaptor;
+    if (!node || !adaptor?.outerHTML) {
+      throw new Error("MathJax did not return a rendered equation.");
+    }
+    return adaptor.outerHTML(node);
+  });
+  mathJaxRenderQueue = render.catch(() => undefined);
+  return render;
+}
+
 type MathBlockProps = {
   latex: string;
   compact?: boolean;
+  fallbackText?: string;
 };
 
-export function MathBlock({ latex, compact = false }: MathBlockProps) {
+export function MathBlock({ latex, compact = false, fallbackText = "Equation unavailable" }: MathBlockProps) {
   const ref = useRef<HTMLDivElement | null>(null);
+  const [html, setHtml] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
+    setHtml(null);
     setFailed(false);
-    loadMathJax()
-      .then(() => {
-        const element = ref.current;
-        if (!element) return undefined;
-        window.MathJax?.typesetClear?.([element]);
-        return window.MathJax?.typesetPromise?.([element]);
+    renderLatex(latex)
+      .then((renderedHtml) => {
+        if (!cancelled) setHtml(renderedHtml);
       })
       .catch(() => {
         if (!cancelled) setFailed(true);
@@ -59,8 +74,14 @@ export function MathBlock({ latex, compact = false }: MathBlockProps) {
   }, [latex]);
 
   return (
-    <div ref={ref} className={compact ? "math-block math-block-compact" : "math-block"}>
-      {failed ? <code>{latex}</code> : <span key={latex}>{`\\[${latex}\\]`}</span>}
+    <div ref={ref} className={compact ? "math-block math-block-compact" : "math-block"} aria-label={fallbackText}>
+      {html ? (
+        <span className="math-rendered" dangerouslySetInnerHTML={{ __html: html }} />
+      ) : failed ? (
+        <span className="math-fallback">{fallbackText}</span>
+      ) : (
+        <span className="math-loading">Rendering equation...</span>
+      )}
     </div>
   );
 }

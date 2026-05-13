@@ -31,41 +31,46 @@ export function copyFormatLabel(format: CopyFormat): string {
 }
 
 export function formatCopyPayload(target: CopyTarget, format: CopyFormat, curve: CurvePoint[], fit: FitResult): string {
-  if (target === "curve-data") return formatCurveData(format, curve);
+  if (target === "curve-data") return formatCurveData(format, curve, fit);
   if (target === "fit-table") return formatFitTable(format, fit);
   if (target === "parameters") return formatParameters(format, fit);
   if (target === "equation") return formatEquation(format, fit);
   return formatSummary(format, fit);
 }
 
-function formatCurveData(format: CopyFormat, curve: CurvePoint[]): string {
+function formatCurveData(format: CopyFormat, curve: CurvePoint[], fit: FitResult): string {
+  const xHeader = fit.axisLabels.x;
+  const yFitHeader = `${fit.axisLabels.y}_fit`;
   const rows = curve.map((point) => [formatNumber(point.x), formatNumber(point.y)]);
-  if (format === "csv") return [["x", "y_fit"], ...rows].map((row) => row.join(",")).join("\n");
-  if (format === "markdown") return table(["x", "y_fit"], rows);
+  if (format === "csv") return [[xHeader, yFitHeader], ...rows].map((row) => row.join(",")).join("\n");
+  if (format === "markdown") return table([xHeader, yFitHeader], rows);
   if (format === "python") {
     return `curve_data = [\n${rows.map(([x, y]) => `    (${x}, ${y}),`).join("\n")}\n]`;
   }
-  return [["x", "y_fit"], ...rows].map((row) => row.join("\t")).join("\n");
+  return [[xHeader, yFitHeader], ...rows].map((row) => row.join("\t")).join("\n");
 }
 
 function formatFitTable(format: CopyFormat, fit: FitResult): string {
+  const xHeader = fit.axisLabels.x;
+  const yRawHeader = `${fit.axisLabels.y}_raw`;
+  const yFitHeader = `${fit.axisLabels.y}_fit`;
   const rows = fit.residuals.map((row) => [
     formatNumber(row.x),
     formatNumber(row.yRaw),
     formatNumber(row.yFit),
     formatNumber(row.residual),
   ]);
-  if (format === "csv") return [["x", "y_raw", "y_fit", "residual"], ...rows].map((row) => row.join(",")).join("\n");
-  if (format === "markdown") return table(["x", "y_raw", "y_fit", "residual"], rows);
+  if (format === "csv") return [[xHeader, yRawHeader, yFitHeader, "residual"], ...rows].map((row) => row.join(",")).join("\n");
+  if (format === "markdown") return table([xHeader, yRawHeader, yFitHeader, "residual"], rows);
   if (format === "python") {
     return `fit_table = [\n${fit.residuals
       .map(
         (row) =>
-          `    {"x": ${formatNumber(row.x)}, "y_raw": ${formatNumber(row.yRaw)}, "y_fit": ${formatNumber(row.yFit)}, "residual": ${formatNumber(row.residual)}},`,
+          `    {${JSON.stringify(xHeader)}: ${formatNumber(row.x)}, ${JSON.stringify(yRawHeader)}: ${formatNumber(row.yRaw)}, ${JSON.stringify(yFitHeader)}: ${formatNumber(row.yFit)}, "residual": ${formatNumber(row.residual)}},`,
       )
       .join("\n")}\n]`;
   }
-  return [["x", "y_raw", "y_fit", "residual"], ...rows].map((row) => row.join("\t")).join("\n");
+  return [[xHeader, yRawHeader, yFitHeader, "residual"], ...rows].map((row) => row.join("\t")).join("\n");
 }
 
 function formatParameters(format: CopyFormat, fit: FitResult): string {
@@ -112,8 +117,9 @@ function formatEquation(format: CopyFormat, fit: FitResult): string {
   if (format === "latex") return fit.fittedEquationLatex;
   if (format === "markdown") return `$$\n${fit.fittedEquationLatex}\n$$`;
   if (format === "python") {
-    const assigns = fit.params.map((param) => `${param.key} = ${formatNumber(param.value)}`).join("\n");
-    return `import numpy as np\n\n${assigns}\n\ndef fit_func(x):\n    return ${pythonExpression(fit)}`;
+    const assigns = fit.params.map((param) => `${pythonParamName(param.key)} = ${formatNumber(param.value)}`).join("\n");
+    const inputName = pythonVarName(fit.axisLabels.x);
+    return `import numpy as np\n\n${assigns}\n\ndef fit_func(${inputName}):\n    return ${pythonExpression(fit, inputName)}`;
   }
   return fit.fittedEquationText;
 }
@@ -179,14 +185,24 @@ function table(headers: string[], rows: string[][]): string {
   ].join("\n");
 }
 
-function pythonExpression(fit: FitResult): string {
-  if (fit.modelId === "linear") return "a * x + b";
-  if (fit.modelId === "poly2") return "a2 * x**2 + a1 * x + a0";
-  if (fit.modelId === "poly3") return "a3 * x**3 + a2 * x**2 + a1 * x + a0";
-  if (fit.modelId === "exp-decay") return "y0 + A * np.exp(-x / tau)";
-  if (fit.modelId === "first-rise") return "y_inf - A * np.exp(-x / tau)";
-  if (fit.modelId === "first-decay") return "y_inf + A * np.exp(-x / tau)";
-  if (fit.modelId === "gaussian") return "y0 + A * np.exp(-((x - mu)**2) / (2 * sigma**2))";
-  if (fit.modelId === "lorentzian") return "y0 + A / (1 + ((x - x0) / gamma)**2)";
-  return "y0 + A * np.exp(-lambda * x) * np.sin(omega * x + phi)";
+function pythonExpression(fit: FitResult, xName: string): string {
+  if (fit.modelId === "linear") return `a * ${xName} + b`;
+  if (fit.modelId === "poly2") return `a2 * ${xName}**2 + a1 * ${xName} + a0`;
+  if (fit.modelId === "poly3") return `a3 * ${xName}**3 + a2 * ${xName}**2 + a1 * ${xName} + a0`;
+  if (fit.modelId === "exp-decay") return `T_inf + A * np.exp(-${xName} / tau)`;
+  if (fit.modelId === "first-rise") return `y_inf - A * np.exp(-${xName} / tau)`;
+  if (fit.modelId === "first-decay") return `y_inf + A * np.exp(-${xName} / tau)`;
+  if (fit.modelId === "gaussian") return `I0 + A * np.exp(-((${xName} - mu)**2) / (2 * sigma**2))`;
+  if (fit.modelId === "lorentzian") return `I0 + A / (1 + ((${xName} - x0) / gamma)**2)`;
+  return `x0 + A * np.exp(-lambda_ * ${xName}) * np.sin(omega * ${xName} + phi)`;
+}
+
+function pythonParamName(key: string): string {
+  return key === "lambda" ? "lambda_" : key;
+}
+
+function pythonVarName(label: string): string {
+  const cleaned = label.replace(/[^A-Za-z0-9_]/g, "_");
+  if (/^[A-Za-z_][A-Za-z0-9_]*$/.test(cleaned)) return cleaned;
+  return "x";
 }

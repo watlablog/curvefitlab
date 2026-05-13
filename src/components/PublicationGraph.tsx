@@ -1,7 +1,7 @@
 import { Download, FileWarning } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { computePlotScale, formatTick, type PlotBounds, type PlotScale } from "../plot/plotScale";
-import type { CurvePoint, FitResult, Point } from "../types";
+import type { AxisLabels, CurvePoint, FitResult, Point } from "../types";
 import { clamp, escapeHtml } from "../utils/format";
 
 type GraphProps = {
@@ -9,13 +9,14 @@ type GraphProps = {
   fitCurve: CurvePoint[];
   fitResult: FitResult | null;
   error: string | null;
+  axisLabels: AxisLabels;
 };
 
 const GRAPH_WIDTH = 720;
 const GRAPH_HEIGHT = 720;
 const MARGIN = { left: 78, right: 56, top: 58, bottom: 68 };
 
-export function PublicationGraph({ points, fitCurve, fitResult, error }: GraphProps) {
+export function PublicationGraph({ points, fitCurve, fitResult, error, axisLabels }: GraphProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const [size, setSize] = useState({ width: 500, height: 500 });
@@ -42,7 +43,7 @@ export function PublicationGraph({ points, fitCurve, fitResult, error }: GraphPr
   }, [fitCurve, points, scale.bounds, size.height, size.width]);
 
   function downloadSvg() {
-    const svg = createPlotSvg(points, fitCurve, fitResult, GRAPH_WIDTH, GRAPH_HEIGHT);
+    const svg = createPlotSvg(points, fitCurve, fitResult, axisLabels, GRAPH_WIDTH, GRAPH_HEIGHT);
     const blob = new Blob([svg], { type: "image/svg+xml;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -75,7 +76,7 @@ export function PublicationGraph({ points, fitCurve, fitResult, error }: GraphPr
       <div ref={wrapRef} className="plot-frame">
         <canvas ref={canvasRef} width={size.width} height={size.height} />
         <svg className="plot-overlay" viewBox={`0 0 ${size.width} ${size.height}`} aria-label="Curve fit plot">
-          <AxesOverlay width={size.width} height={size.height} scale={scale} hasFit={hasFit} />
+          <AxesOverlay width={size.width} height={size.height} scale={scale} hasFit={hasFit} axisLabels={axisLabels} />
         </svg>
         {points.length === 0 || error ? (
           <div className="plot-message">{error ?? "Paste numeric x-y data to draw the graph."}</div>
@@ -90,11 +91,13 @@ function AxesOverlay({
   height,
   scale,
   hasFit,
+  axisLabels,
 }: {
   width: number;
   height: number;
   scale: PlotScale;
   hasFit: boolean;
+  axisLabels: AxisLabels;
 }) {
   const tx = (x: number) => scaleX(x, width, scale.bounds);
   const ty = (y: number) => scaleY(y, height, scale.bounds);
@@ -131,7 +134,7 @@ function AxesOverlay({
         );
       })}
       <text x={width / 2} y={height - 18} textAnchor="middle" className="axis-label">
-        x
+        {axisLabels.x}
       </text>
       <text
         x={22}
@@ -139,7 +142,7 @@ function AxesOverlay({
         textAnchor="middle"
         className="axis-label"
         transform={`rotate(-90 22 ${height / 2})`}>
-        y
+        {axisLabels.y}
       </text>
       <g className="legend">
         <circle cx={legendX} cy={legendY} r="3.5" fill="#111" fillOpacity="0.56" />
@@ -254,6 +257,7 @@ function createPlotSvg(
   points: readonly Point[],
   fitCurve: readonly CurvePoint[],
   fitResult: FitResult | null,
+  axisLabels: AxisLabels,
   width: number,
   height: number,
 ): string {
@@ -284,8 +288,8 @@ function createPlotSvg(
       const y = ty(tick);
       return `<line x1="${MARGIN.left}" x2="${MARGIN.left + 7}" y1="${y}" y2="${y}" stroke="#111"/><line x1="${width - MARGIN.right}" x2="${width - MARGIN.right - 7}" y1="${y}" y2="${y}" stroke="#111"/><text x="${MARGIN.left - 12}" y="${Number(y) + 4}" text-anchor="end">${formatTick(tick, scale.yStep)}</text>`;
     }),
-    `<text x="${width / 2}" y="${height - 18}" text-anchor="middle" font-size="18">x</text>`,
-    `<text x="22" y="${height / 2}" text-anchor="middle" font-size="18" transform="rotate(-90 22 ${height / 2})">y</text>`,
+    `<text x="${width / 2}" y="${height - 18}" text-anchor="middle" font-size="18">${escapeHtml(axisLabels.x)}</text>`,
+    `<text x="22" y="${height / 2}" text-anchor="middle" font-size="18" transform="rotate(-90 22 ${height / 2})">${escapeHtml(axisLabels.y)}</text>`,
     fitResult ? `<text x="${width - MARGIN.right}" y="24" font-size="16" text-anchor="end">${escapeHtml(fitResult.modelName)}</text>` : "",
   ].join("");
 

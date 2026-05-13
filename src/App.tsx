@@ -1,6 +1,7 @@
 import { Activity, Copy, Play, RotateCcw, Sigma } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { MathBlock } from "./components/MathBlock";
+import { ModelPickerDialog } from "./components/ModelPickerDialog";
 import { PublicationGraph } from "./components/PublicationGraph";
 import { SpreadsheetInput } from "./components/SpreadsheetInput";
 import { createSampleRows } from "./data/sample";
@@ -45,6 +46,7 @@ export default function App() {
   const [gridRows, setGridRows] = useState<GridRow[]>([]);
   const [dataset, setDataset] = useState<ValidatedDataset>(initialDataset);
   const [selectedModelId, setSelectedModelId] = useState("linear");
+  const [isModelPickerOpen, setIsModelPickerOpen] = useState(false);
   const [fitResult, setFitResult] = useState<FitResult | null>(null);
   const [fitError, setFitError] = useState<string | null>(null);
   const [isComputing, setIsComputing] = useState(false);
@@ -147,6 +149,12 @@ export default function App() {
     applyOutputRange(autoOutputRange(dataset.validPoints, selectedModel.defaultPointCount), false);
   }
 
+  const selectModel = useCallback((modelId: string) => {
+    setSelectedModelId(modelId);
+    setFitResult(null);
+    setFitError(null);
+  }, []);
+
   async function copyPayload() {
     if (!fitResult) return;
     const payload = formatCopyPayload(copyTarget, copyFormat, curvePoints, fitResult);
@@ -177,6 +185,7 @@ export default function App() {
           <SpreadsheetInput
             rows={gridRows}
             rawRows={rawRows}
+            axisLabels={selectedModel.axisLabels}
             onRowsChange={setRawRows}
             onLoadSample={() => setRawRows(createSampleRows())}
             onClear={() => setRawRows([{ id: 1, xRaw: "", yRaw: "" }])}
@@ -193,18 +202,18 @@ export default function App() {
               </button>
             </div>
             <div className="control-grid">
+              <div className="model-field">
+                <span>Model</span>
+                <button type="button" className="model-trigger" onClick={() => setIsModelPickerOpen(true)}>
+                  <Sigma size={15} />
+                  <strong>{selectedModel.name}</strong>
+                  <span>
+                    {selectedModel.axisLabels.x} -&gt; {selectedModel.axisLabels.y}
+                  </span>
+                </button>
+              </div>
               <label>
-                Model
-                <select value={selectedModelId} onChange={(event) => setSelectedModelId(event.target.value)}>
-                  {FIT_MODELS.map((model) => (
-                    <option key={model.id} value={model.id}>
-                      {model.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                start
+                {selectedModel.axisLabels.x} start
                 <input
                   className={rangeIssues.start ? "range-input invalid" : "range-input"}
                   value={rangeDraft.start}
@@ -216,7 +225,7 @@ export default function App() {
                 />
               </label>
               <label>
-                end
+                {selectedModel.axisLabels.x} end
                 <input
                   className={rangeIssues.end ? "range-input invalid" : "range-input"}
                   value={rangeDraft.end}
@@ -228,7 +237,7 @@ export default function App() {
                 />
               </label>
               <label>
-                step
+                {selectedModel.axisLabels.x} step
                 <input
                   className={rangeIssues.step ? "range-input invalid" : "range-input"}
                   value={rangeDraft.step}
@@ -245,7 +254,7 @@ export default function App() {
               </button>
               <div className="range-count">{rangeErrorMessage ?? `${rangePointCount.toLocaleString()} curve points`}</div>
             </div>
-            <MathBlock latex={selectedModel.equationLatex} compact />
+            <MathBlock latex={selectedModel.equationLatex} fallbackText={selectedModel.equationText} compact />
           </section>
           <DatasetStatus dataset={dataset} isComputing={isComputing} />
         </div>
@@ -256,6 +265,7 @@ export default function App() {
             fitCurve={dataset.invalidCells.length === 0 ? curvePoints : []}
             fitResult={fitResult}
             error={graphError}
+            axisLabels={selectedModel.axisLabels}
           />
 
           <div className="right-bottom">
@@ -335,6 +345,13 @@ export default function App() {
           </div>
         </div>
       </main>
+      <ModelPickerDialog
+        open={isModelPickerOpen}
+        models={FIT_MODELS}
+        selectedModelId={selectedModelId}
+        onSelect={selectModel}
+        onClose={() => setIsModelPickerOpen(false)}
+      />
     </div>
   );
 }

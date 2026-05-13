@@ -54,6 +54,7 @@ export function fitModel(modelId: string, points: Point[]): FitResult {
   return {
     modelId: definition.id,
     modelName: definition.name,
+    axisLabels: definition.axisLabels,
     params: definition.parameterDefinitions.map((param, index) => ({
       ...param,
       value: params[index],
@@ -86,6 +87,7 @@ function internalModels(): InternalModel[] {
       id: "linear",
       name: "Linear",
       description: "Straight-line least squares fit.",
+      axisLabels: { x: "x", y: "y" },
       equationText: "y = a x + b",
       equationLatex: "y = ax + b",
       parameterDefinitions: [
@@ -103,6 +105,7 @@ function internalModels(): InternalModel[] {
       id: "poly2",
       name: "Polynomial 2nd order",
       description: "Quadratic least squares fit.",
+      axisLabels: { x: "x", y: "y" },
       equationText: "y = a2 x^2 + a1 x + a0",
       equationLatex: "y = a_2 x^2 + a_1 x + a_0",
       parameterDefinitions: [
@@ -123,6 +126,7 @@ function internalModels(): InternalModel[] {
       id: "poly3",
       name: "Polynomial 3rd order",
       description: "Cubic least squares fit.",
+      axisLabels: { x: "x", y: "y" },
       equationText: "y = a3 x^3 + a2 x^2 + a1 x + a0",
       equationLatex: "y = a_3 x^3 + a_2 x^2 + a_1 x + a_0",
       parameterDefinitions: [
@@ -143,11 +147,12 @@ function internalModels(): InternalModel[] {
     nonlinearModel({
       id: "exp-decay",
       name: "Exponential Decay",
-      description: "Engineering exponential decay with offset.",
-      equationText: "y = y0 + A * exp(-x / tau)",
-      equationLatex: "y = y_0 + A e^{-x/\\tau}",
+      description: "Temperature-style exponential decay with offset.",
+      axisLabels: { x: "t", y: "T" },
+      equationText: "T = T_inf + A * exp(-t / tau)",
+      equationLatex: "T = T_{\\infty} + A e^{-t/\\tau}",
       parameterDefinitions: [
-        { key: "y0", labelText: "y0", labelLatex: "y_0" },
+        { key: "T_inf", labelText: "T_inf", labelLatex: "T_{\\infty}" },
         { key: "A", labelText: "A", labelLatex: "A" },
         { key: "tau", labelText: "tau", labelLatex: "\\tau" },
       ],
@@ -161,17 +166,18 @@ function internalModels(): InternalModel[] {
       },
       evaluate: (x, [y0, a, tau]) => y0 + a * Math.exp(-x / Math.max(Math.abs(tau), 1e-12)),
       fittedText: ([y0, a, tau]) =>
-        `y = ${formatNumber(y0)} + ${formatNumber(a)} * exp(-x / ${formatNumber(Math.abs(tau))})`,
+        `T = ${formatNumber(y0)} + ${formatNumber(a)} * exp(-t / ${formatNumber(Math.abs(tau))})`,
       fittedLatex: ([y0, a, tau]) =>
-        `y = ${formatNumber(y0)} + ${formatNumber(a)} e^{-x/${formatNumber(Math.abs(tau))}}`,
+        `T = ${formatNumber(y0)} + ${formatNumber(a)} e^{-t/${formatNumber(Math.abs(tau))}}`,
       clampParams: ([y0, a, tau]) => [y0, a, Math.max(Math.abs(tau), 1e-12)],
     }),
     nonlinearModel({
       id: "first-rise",
       name: "First-order Rise",
       description: "First-order response for rising curves.",
-      equationText: "y = y_inf - A * exp(-x / tau)",
-      equationLatex: "y = y_{\\infty} - A e^{-x/\\tau}",
+      axisLabels: { x: "t", y: "y" },
+      equationText: "y = y_inf - A * exp(-t / tau)",
+      equationLatex: "y = y_{\\infty} - A e^{-t/\\tau}",
       parameterDefinitions: [
         { key: "y_inf", labelText: "y_inf", labelLatex: "y_{\\infty}" },
         { key: "A", labelText: "A", labelLatex: "A" },
@@ -187,17 +193,18 @@ function internalModels(): InternalModel[] {
       },
       evaluate: (x, [yInf, a, tau]) => yInf - a * Math.exp(-x / Math.max(Math.abs(tau), 1e-12)),
       fittedText: ([yInf, a, tau]) =>
-        `y = ${formatNumber(yInf)} - ${formatNumber(a)} * exp(-x / ${formatNumber(Math.abs(tau))})`,
+        `y = ${formatNumber(yInf)} - ${formatNumber(a)} * exp(-t / ${formatNumber(Math.abs(tau))})`,
       fittedLatex: ([yInf, a, tau]) =>
-        `y = ${formatNumber(yInf)} - ${formatNumber(a)} e^{-x/${formatNumber(Math.abs(tau))}}`,
+        `y = ${formatNumber(yInf)} - ${formatNumber(a)} e^{-t/${formatNumber(Math.abs(tau))}}`,
       clampParams: ([yInf, a, tau]) => [yInf, a, Math.max(Math.abs(tau), 1e-12)],
     }),
     nonlinearModel({
       id: "first-decay",
       name: "First-order Decay",
       description: "First-order response for falling curves.",
-      equationText: "y = y_inf + A * exp(-x / tau)",
-      equationLatex: "y = y_{\\infty} + A e^{-x/\\tau}",
+      axisLabels: { x: "t", y: "y" },
+      equationText: "y = y_inf + A * exp(-t / tau)",
+      equationLatex: "y = y_{\\infty} + A e^{-t/\\tau}",
       parameterDefinitions: [
         { key: "y_inf", labelText: "y_inf", labelLatex: "y_{\\infty}" },
         { key: "A", labelText: "A", labelLatex: "A" },
@@ -213,19 +220,20 @@ function internalModels(): InternalModel[] {
       },
       evaluate: (x, [yInf, a, tau]) => yInf + a * Math.exp(-x / Math.max(Math.abs(tau), 1e-12)),
       fittedText: ([yInf, a, tau]) =>
-        `y = ${formatNumber(yInf)} + ${formatNumber(a)} * exp(-x / ${formatNumber(Math.abs(tau))})`,
+        `y = ${formatNumber(yInf)} + ${formatNumber(a)} * exp(-t / ${formatNumber(Math.abs(tau))})`,
       fittedLatex: ([yInf, a, tau]) =>
-        `y = ${formatNumber(yInf)} + ${formatNumber(a)} e^{-x/${formatNumber(Math.abs(tau))}}`,
+        `y = ${formatNumber(yInf)} + ${formatNumber(a)} e^{-t/${formatNumber(Math.abs(tau))}}`,
       clampParams: ([yInf, a, tau]) => [yInf, a, Math.max(Math.abs(tau), 1e-12)],
     }),
     nonlinearModel({
       id: "gaussian",
       name: "Gaussian",
       description: "Gaussian peak with baseline.",
-      equationText: "y = y0 + A * exp(-((x - mu)^2) / (2 * sigma^2))",
-      equationLatex: "y = y_0 + A \\exp\\left(-\\frac{(x-\\mu)^2}{2\\sigma^2}\\right)",
+      axisLabels: { x: "x", y: "I" },
+      equationText: "I = I0 + A * exp(-((x - mu)^2) / (2 * sigma^2))",
+      equationLatex: "I = I_0 + A \\exp\\left(-\\frac{(x-\\mu)^2}{2\\sigma^2}\\right)",
       parameterDefinitions: [
-        { key: "y0", labelText: "y0", labelLatex: "y_0" },
+        { key: "I0", labelText: "I0", labelLatex: "I_0" },
         { key: "A", labelText: "A", labelLatex: "A" },
         { key: "mu", labelText: "mu", labelLatex: "\\mu" },
         { key: "sigma", labelText: "sigma", labelLatex: "\\sigma" },
@@ -239,19 +247,20 @@ function internalModels(): InternalModel[] {
       evaluate: (x, [y0, a, mu, sigma]) =>
         y0 + a * Math.exp(-((x - mu) ** 2) / (2 * Math.max(Math.abs(sigma), 1e-12) ** 2)),
       fittedText: ([y0, a, mu, sigma]) =>
-        `y = ${formatNumber(y0)} + ${formatNumber(a)} * exp(-((x - ${formatNumber(mu)})^2) / (2 * ${formatNumber(Math.abs(sigma))}^2))`,
+        `I = ${formatNumber(y0)} + ${formatNumber(a)} * exp(-((x - ${formatNumber(mu)})^2) / (2 * ${formatNumber(Math.abs(sigma))}^2))`,
       fittedLatex: ([y0, a, mu, sigma]) =>
-        `y = ${formatNumber(y0)} + ${formatNumber(a)} \\exp\\left(-\\frac{(x-${formatNumber(mu)})^2}{2${formatNumber(Math.abs(sigma))}^2}\\right)`,
+        `I = ${formatNumber(y0)} + ${formatNumber(a)} \\exp\\left(-\\frac{(x-${formatNumber(mu)})^2}{2${formatNumber(Math.abs(sigma))}^2}\\right)`,
       clampParams: ([y0, a, mu, sigma]) => [y0, a, mu, Math.max(Math.abs(sigma), 1e-12)],
     }),
     nonlinearModel({
       id: "lorentzian",
       name: "Lorentzian",
       description: "Lorentzian peak with baseline.",
-      equationText: "y = y0 + A / (1 + ((x - x0) / gamma)^2)",
-      equationLatex: "y = y_0 + \\frac{A}{1 + \\left(\\frac{x-x_0}{\\gamma}\\right)^2}",
+      axisLabels: { x: "x", y: "I" },
+      equationText: "I = I0 + A / (1 + ((x - x0) / gamma)^2)",
+      equationLatex: "I = I_0 + \\frac{A}{1 + \\left(\\frac{x-x_0}{\\gamma}\\right)^2}",
       parameterDefinitions: [
-        { key: "y0", labelText: "y0", labelLatex: "y_0" },
+        { key: "I0", labelText: "I0", labelLatex: "I_0" },
         { key: "A", labelText: "A", labelLatex: "A" },
         { key: "x0", labelText: "x0", labelLatex: "x_0" },
         { key: "gamma", labelText: "gamma", labelLatex: "\\gamma" },
@@ -267,19 +276,20 @@ function internalModels(): InternalModel[] {
         return y0 + a / (1 + ((x - x0) / width) ** 2);
       },
       fittedText: ([y0, a, x0, gamma]) =>
-        `y = ${formatNumber(y0)} + ${formatNumber(a)} / (1 + ((x - ${formatNumber(x0)}) / ${formatNumber(Math.abs(gamma))})^2)`,
+        `I = ${formatNumber(y0)} + ${formatNumber(a)} / (1 + ((x - ${formatNumber(x0)}) / ${formatNumber(Math.abs(gamma))})^2)`,
       fittedLatex: ([y0, a, x0, gamma]) =>
-        `y = ${formatNumber(y0)} + \\frac{${formatNumber(a)}}{1 + \\left(\\frac{x-${formatNumber(x0)}}{${formatNumber(Math.abs(gamma))}}\\right)^2}`,
+        `I = ${formatNumber(y0)} + \\frac{${formatNumber(a)}}{1 + \\left(\\frac{x-${formatNumber(x0)}}{${formatNumber(Math.abs(gamma))}}\\right)^2}`,
       clampParams: ([y0, a, x0, gamma]) => [y0, a, x0, Math.max(Math.abs(gamma), 1e-12)],
     }),
     nonlinearModel({
       id: "damped-oscillation",
       name: "Damped Oscillation",
       description: "Exponentially damped sinusoidal response.",
-      equationText: "y = y0 + A * exp(-lambda * x) * sin(omega * x + phi)",
-      equationLatex: "y = y_0 + A e^{-\\lambda x}\\sin(\\omega x + \\phi)",
+      axisLabels: { x: "t", y: "x" },
+      equationText: "x = x0 + A * exp(-lambda * t) * sin(omega * t + phi)",
+      equationLatex: "x = x_0 + A e^{-\\lambda t}\\sin(\\omega t + \\phi)",
       parameterDefinitions: [
-        { key: "y0", labelText: "y0", labelLatex: "y_0" },
+        { key: "x0", labelText: "x0", labelLatex: "x_0" },
         { key: "A", labelText: "A", labelLatex: "A" },
         { key: "lambda", labelText: "lambda", labelLatex: "\\lambda" },
         { key: "omega", labelText: "omega", labelLatex: "\\omega" },
@@ -301,9 +311,9 @@ function internalModels(): InternalModel[] {
       evaluate: (x, [y0, a, lambda, omega, phi]) =>
         y0 + a * Math.exp(-Math.max(lambda, 0) * x) * Math.sin(omega * x + phi),
       fittedText: ([y0, a, lambda, omega, phi]) =>
-        `y = ${formatNumber(y0)} + ${formatNumber(a)} * exp(-${formatNumber(Math.max(lambda, 0))} * x) * sin(${formatNumber(omega)} * x + ${formatNumber(phi)})`,
+        `x = ${formatNumber(y0)} + ${formatNumber(a)} * exp(-${formatNumber(Math.max(lambda, 0))} * t) * sin(${formatNumber(omega)} * t + ${formatNumber(phi)})`,
       fittedLatex: ([y0, a, lambda, omega, phi]) =>
-        `y = ${formatNumber(y0)} + ${formatNumber(a)} e^{-${formatNumber(Math.max(lambda, 0))}x}\\sin(${formatNumber(omega)}x + ${formatNumber(phi)})`,
+        `x = ${formatNumber(y0)} + ${formatNumber(a)} e^{-${formatNumber(Math.max(lambda, 0))}t}\\sin(${formatNumber(omega)}t + ${formatNumber(phi)})`,
       clampParams: ([y0, a, lambda, omega, phi]) => [y0, a, Math.max(lambda, 0), omega, phi],
       sampleLimit: 3_000,
     }),

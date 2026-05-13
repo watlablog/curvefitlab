@@ -1,7 +1,7 @@
 import {
+  CompactSelection,
   DataEditor,
   GridCellKind,
-  type CompactSelection,
   type EditListItem,
   type EditableGridCell,
   type GridCell,
@@ -11,33 +11,43 @@ import {
   type Rectangle,
 } from "@glideapps/glide-data-grid";
 import { Eraser, FlaskConical } from "lucide-react";
-import { useCallback, useMemo } from "react";
-import type { GridRow, RawGridRow } from "../types";
-import { parseDelimitedText, rowHasIssue } from "../data/parseData";
+import { useCallback, useMemo, useState, type ClipboardEvent } from "react";
+import type { AxisLabels, GridRow, RawGridRow } from "../types";
+import { rowHasIssue } from "../data/parseData";
+import { normalizePasteMatrix, parsePasteMatrix } from "../data/pasteMatrix";
 
 type SpreadsheetInputProps = {
   rows: GridRow[];
   rawRows: RawGridRow[];
+  axisLabels: AxisLabels;
   onRowsChange: (rows: RawGridRow[]) => void;
   onLoadSample: () => void;
   onClear: () => void;
 };
 
 const MIN_VISIBLE_ROWS = 28;
+const EMPTY_GRID_SELECTION: GridSelection = {
+  columns: CompactSelection.empty(),
+  rows: CompactSelection.empty(),
+  current: undefined,
+};
 
 export function SpreadsheetInput({
   rows,
   rawRows,
+  axisLabels,
   onRowsChange,
   onLoadSample,
   onClear,
 }: SpreadsheetInputProps) {
+  const [gridSelection, setGridSelection] = useState<GridSelection>(EMPTY_GRID_SELECTION);
+
   const columns = useMemo<GridColumn[]>(
     () => [
-      { id: "x", title: "x", width: 180, grow: 1 },
-      { id: "y", title: "y", width: 180, grow: 1 },
+      { id: "x", title: axisLabels.x, width: 180, grow: 1 },
+      { id: "y", title: axisLabels.y, width: 180, grow: 1 },
     ],
-    [],
+    [axisLabels.x, axisLabels.y],
   );
 
   const displayRows = Math.max(rawRows.length + 8, MIN_VISIBLE_ROWS);
@@ -59,7 +69,7 @@ export function SpreadsheetInput({
         displayData: value,
         allowOverlay: true,
         readonly: false,
-        activationBehaviorOverride: "single-click",
+        activationBehaviorOverride: "double-click",
         copyData: value,
         contentAlign: "right",
         themeOverride: hasError
@@ -116,22 +126,40 @@ export function SpreadsheetInput({
     [onRowsChange, rawRows, setCellValue],
   );
 
-  const onPaste = useCallback(
+  const writePasteMatrix = useCallback(
     (target: Item, values: readonly (readonly string[])[]) => {
-      const parsed =
-        values.length > 0 && values.every((row) => row.length <= 1)
-          ? parseDelimitedText(values.map((row) => row[0] ?? "").join("\n"))
-          : values.map((row) => [...row]);
+      const [startCol, startRow] = pasteStartCell(target);
+      const parsed = normalizePasteMatrix(parsePasteMatrix(values), startCol);
       let next = [...rawRows];
       parsed.forEach((row, rowOffset) => {
-        row.slice(0, 2).forEach((value, colOffset) => {
-          next = setCellValue(next, target[0] + colOffset, target[1] + rowOffset, value);
+        row.forEach((value, colOffset) => {
+          const col = startCol + colOffset;
+          if (col <= 1) next = setCellValue(next, col, startRow + rowOffset, value);
         });
       });
       onRowsChange(trimTrailingEmptyRows(next));
-      return false;
     },
     [onRowsChange, rawRows, setCellValue],
+  );
+
+  const onPasteCapture = useCallback(
+    (event: ClipboardEvent<HTMLDivElement>) => {
+      const text = event.clipboardData.getData("text/plain");
+      if (!text.trim()) return;
+
+      event.preventDefault();
+      event.stopPropagation();
+      writePasteMatrix(pasteTargetFromSelection(gridSelection), [[text]]);
+    },
+    [gridSelection, writePasteMatrix],
+  );
+
+  const onPaste = useCallback(
+    (target: Item, values: readonly (readonly string[])[]) => {
+      writePasteMatrix(target, values);
+      return false;
+    },
+    [writePasteMatrix],
   );
 
   const onDelete = useCallback(
@@ -176,7 +204,7 @@ export function SpreadsheetInput({
           </button>
         </div>
       </div>
-      <div className="grid-shell">
+      <div className="grid-shell" onPasteCapture={onPasteCapture}>
         <DataEditor
           getCellContent={getCellContent}
           columns={columns}
@@ -190,8 +218,11 @@ export function SpreadsheetInput({
           headerHeight={28}
           freezeColumns={0}
           getCellsForSelection
-          editOnType
-          cellActivationBehavior="single-click"
+          keybindings={{ paste: false }}
+          editOnType={false}
+          cellActivationBehavior="double-click"
+          gridSelection={gridSelection}
+          onGridSelectionChange={setGridSelection}
           onCellEdited={onCellEdited}
           onCellsEdited={onCellsEdited}
           onPaste={onPaste}
@@ -219,6 +250,32 @@ export function SpreadsheetInput({
 
 function forEachSelectionIndex(selection: CompactSelection, callback: (index: number) => void) {
   for (const index of selection) callback(index);
+}
+
+function pasteStartCell(target: Item): Item {
+  const col = clampDataColumn(target[0]);
+  const row = Math.max(0, Math.trunc(target[1]));
+  return [col, row];
+}
+
+function pasteTargetFromSelection(selection: GridSelection | null): Item {
+  if (selection?.current) {
+    return pasteStartCell([selection.current.range.x, selection.current.range.y]);
+  }
+
+  if (selection?.columns.length === 1) {
+    return [clampDataColumn(selection.columns.first() ?? 0), 0];
+  }
+
+  if (selection?.rows.length === 1) {
+    return [0, Math.max(0, selection.rows.first() ?? 0)];
+  }
+
+  return [0, 0];
+}
+
+function clampDataColumn(col: number): 0 | 1 {
+  return col <= 0 ? 0 : 1;
 }
 
 function ensureRows(rows: RawGridRow[], minRows: number): RawGridRow[] {
