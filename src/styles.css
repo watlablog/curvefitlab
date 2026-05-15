@@ -38,8 +38,11 @@ button:disabled {
 }
 
 .app-shell {
+  display: flex;
+  flex-direction: column;
   min-height: 100vh;
-  padding: 12px;
+  overflow: visible;
+  padding: 10px 12px;
 }
 
 .app-header {
@@ -47,13 +50,15 @@ button:disabled {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin: 0 auto 10px;
+  flex: 0 0 auto;
+  width: 100%;
+  margin: 0 auto 8px;
   max-width: 1720px;
 }
 
 .app-header h1 {
   margin: 0;
-  font-size: 23px;
+  font-size: 22px;
   line-height: 1.05;
   letter-spacing: 0;
 }
@@ -80,12 +85,15 @@ button:disabled {
 
 .workspace {
   display: grid;
-  grid-template-columns: minmax(390px, 0.72fr) minmax(650px, 1.28fr);
+  grid-template-columns: minmax(410px, 0.58fr) minmax(800px, 1.42fr);
   gap: 12px;
+  flex: 1 0 auto;
+  width: 100%;
   max-width: 1720px;
   margin: 0 auto;
   align-items: start;
   min-height: 0;
+  overflow: visible;
 }
 
 .left-column,
@@ -93,6 +101,17 @@ button:disabled {
   display: grid;
   gap: 10px;
   min-width: 0;
+  min-height: 0;
+  overflow: visible;
+}
+
+.left-column {
+  grid-template-rows: auto auto auto;
+}
+
+.right-column {
+  grid-template-rows: auto auto;
+  align-content: start;
 }
 
 .panel {
@@ -107,7 +126,11 @@ button:disabled {
   align-items: flex-start;
   justify-content: space-between;
   gap: 10px;
-  padding: 10px 12px 8px;
+  padding: 9px 12px 7px;
+}
+
+.panel-header > div {
+  min-width: 0;
 }
 
 .panel-header h2 {
@@ -122,6 +145,15 @@ button:disabled {
   flex-wrap: wrap;
   gap: 6px;
   justify-content: flex-end;
+}
+
+.input-panel .button-row {
+  flex-wrap: nowrap;
+}
+
+.input-panel .panel-header p {
+  max-width: 210px;
+  line-height: 1.2;
 }
 
 .icon-button,
@@ -146,6 +178,12 @@ button:disabled {
   border-color: rgba(148, 163, 184, 0.46);
 }
 
+.secondary-button.active {
+  border-color: rgba(83, 181, 130, 0.7);
+  background: rgba(31, 92, 62, 0.56);
+  color: #d5ffe7;
+}
+
 .icon-button.danger {
   color: #ffd5d5;
   background: rgba(103, 32, 42, 0.35);
@@ -162,16 +200,17 @@ button:disabled {
 }
 
 .grid-shell {
-  height: 292px;
-  min-height: 292px;
+  height: 230px;
+  min-height: 230px;
   padding: 0 8px 8px;
 }
 
 .stats-panel {
-  padding: 10px 12px;
+  min-height: 0;
+  overflow: auto;
+  padding: 8px 10px;
 }
 
-.stat-row,
 .metric-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -180,19 +219,17 @@ button:disabled {
 
 .metric-grid {
   grid-template-columns: repeat(auto-fit, minmax(86px, 1fr));
-  padding: 0 12px 10px;
+  padding: 0 10px 8px;
 }
 
-.stat-row div,
 .metric-grid div {
   border: 1px solid rgba(148, 163, 184, 0.18);
   border-radius: 6px;
   background: rgba(9, 15, 25, 0.62);
-  padding: 7px 8px;
+  padding: 6px 7px;
   min-width: 0;
 }
 
-.stat-row span,
 .metric-grid span {
   display: block;
   color: #94a3b8;
@@ -200,7 +237,6 @@ button:disabled {
   margin-bottom: 3px;
 }
 
-.stat-row strong,
 .metric-grid strong {
   display: block;
   overflow-wrap: anywhere;
@@ -212,8 +248,8 @@ button:disabled {
   display: flex;
   align-items: center;
   gap: 6px;
-  margin: 8px 12px 0;
-  padding: 7px 8px;
+  margin: 7px 10px 0;
+  padding: 6px 8px;
   border-radius: 6px;
   font-size: 12px;
 }
@@ -231,7 +267,7 @@ button:disabled {
 }
 
 .controls-panel {
-  padding-bottom: 8px;
+  padding-bottom: 6px;
 }
 
 .control-grid {
@@ -243,7 +279,9 @@ button:disabled {
 }
 
 .left-column .control-grid {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+  padding: 0 10px 6px;
 }
 
 .left-column .secondary-button,
@@ -272,12 +310,12 @@ button:disabled {
   align-items: center;
   gap: 8px;
   width: 100%;
-  min-height: 36px;
+  min-height: 34px;
   border: 1px solid rgba(148, 163, 184, 0.24);
   border-radius: 6px;
   color: #eef4ff;
   background: #0d1421;
-  padding: 6px 8px;
+  padding: 5px 8px;
   text-align: left;
 }
 
@@ -301,7 +339,7 @@ button:disabled {
 .control-grid input,
 .control-grid select {
   width: 100%;
-  min-height: 32px;
+  min-height: 30px;
   border: 1px solid rgba(148, 163, 184, 0.24);
   border-radius: 6px;
   color: #eef4ff;
@@ -318,23 +356,28 @@ button:disabled {
 .range-count {
   color: #9fb0c7;
   font-size: 11px;
-  padding-bottom: 8px;
+  padding-bottom: 7px;
   white-space: nowrap;
 }
 
 .math-block {
-  margin: 0 12px 8px;
+  margin: 0 10px 6px;
   border: 1px solid rgba(148, 163, 184, 0.18);
   border-radius: 6px;
   background: rgba(7, 11, 18, 0.7);
-  padding: 8px 10px;
+  padding: 7px 9px;
   overflow-x: auto;
   color: #e6edf7;
   min-height: 36px;
 }
 
+.control-grid .math-block {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
 .math-block-compact {
-  padding: 5px 8px;
+  padding: 4px 8px;
 }
 
 .math-block mjx-container {
@@ -370,18 +413,64 @@ button:disabled {
 }
 
 .graph-panel {
-  overflow: hidden;
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: visible;
+}
+
+.plot-content {
+  display: grid;
+  grid-template-columns: minmax(520px, 1fr) 240px;
+  gap: 10px;
+  align-items: stretch;
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 0 10px 10px;
 }
 
 .plot-frame {
   position: relative;
-  width: min(100%, 500px);
-  aspect-ratio: 1 / 1;
-  margin: 0 auto 10px;
+  align-self: center;
+  justify-self: center;
+  width: min(100%, 560px);
+  height: auto;
+  aspect-ratio: 1.28 / 1;
+  margin: 0;
   overflow: hidden;
   border-radius: 4px;
   background: #fff;
-  min-height: 360px;
+}
+
+.plot-fit-result {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  border-radius: 7px;
+  background: rgba(8, 13, 22, 0.58);
+}
+
+.plot-fit-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 10px 7px;
+}
+
+.plot-fit-header h2 {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.2;
+  letter-spacing: 0;
+}
+
+.plot-fit-header p {
+  margin: 3px 0 0;
+  color: #97a6bd;
+  font-size: 12px;
 }
 
 .plot-frame canvas,
@@ -431,8 +520,8 @@ button:disabled {
 
 .equation-stack {
   display: grid;
-  gap: 6px;
-  padding: 0 12px 8px;
+  gap: 5px;
+  padding: 0 10px 7px;
 }
 
 .equation-chip {
@@ -444,24 +533,138 @@ button:disabled {
   border-radius: 6px;
   background: rgba(7, 11, 18, 0.7);
   color: #e6edf7;
-  padding: 7px 8px;
+  padding: 6px 8px;
   font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
   font-size: 12px;
+}
+
+.curve-table-section {
+  display: grid;
+  gap: 5px;
+  padding: 0 10px 10px;
+}
+
+.curve-table-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: #94a3b8;
+  font-size: 11px;
+}
+
+.curve-table-title span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.curve-table-shell {
+  overflow: hidden;
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  border-radius: 6px;
+  background: rgba(7, 11, 18, 0.7);
+  font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  font-size: 11px;
+}
+
+.curve-table-head,
+.curve-table-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 8px;
+}
+
+.curve-table-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+  background: #0d1421;
+  color: #9fb0c7;
+  padding: 5px 7px;
+}
+
+.curve-table-body {
+  position: relative;
+  height: 126px;
+  overflow: auto;
+}
+
+.curve-table-spacer {
+  position: relative;
+  min-height: 100%;
+}
+
+.curve-table-rows {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+}
+
+.curve-table-row {
+  align-items: center;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+  color: #e6edf7;
+  padding: 0 7px;
+}
+
+.curve-table-row span,
+.curve-table-head span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: right;
+}
+
+.curve-table-empty {
+  color: #94a3b8;
+  padding: 8px 7px;
+  font-size: 11px;
 }
 
 .empty-state,
 .copy-status {
   color: #9fb0c7;
-  padding: 0 12px 10px;
+  padding: 0 10px 8px;
   font-size: 12px;
 }
 
 .copy-panel {
-  padding-bottom: 8px;
+  display: grid;
+  gap: 5px;
+  align-content: end;
+  padding: 8px 10px 7px;
+}
+
+.copy-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: start;
+}
+
+.copy-option-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  gap: 8px;
+  min-width: 0;
+}
+
+.copy-panel .primary-button {
+  min-height: 26px;
+  padding: 3px 9px;
 }
 
 .segmented-group {
-  padding: 0 12px 8px;
+  padding: 0 10px 7px;
+}
+
+.copy-panel .segmented-group {
+  padding: 0;
 }
 
 .segmented-group > span {
@@ -478,13 +681,18 @@ button:disabled {
 }
 
 .segmented button {
-  min-height: 28px;
+  min-height: 26px;
   border-radius: 6px;
   border: 1px solid rgba(148, 163, 184, 0.22);
   color: #d9e4f5;
   background: #101928;
-  padding: 4px 8px;
+  padding: 3px 8px;
   font-size: 12px;
+}
+
+.copy-panel .segmented button {
+  min-height: 24px;
+  padding: 2px 7px;
 }
 
 .segmented button.active {
@@ -495,29 +703,8 @@ button:disabled {
 
 .copy-status {
   min-height: 24px;
-  padding-bottom: 0;
-}
-
-.right-bottom {
-  display: grid;
-  grid-template-columns: minmax(0, 1.08fr) minmax(300px, 0.92fr);
-  gap: 10px;
-  align-items: start;
-  max-height: 245px;
-  overflow: hidden;
-}
-
-.right-bottom .panel-header {
-  min-height: 50px;
-}
-
-.right-bottom .panel {
-  max-height: 245px;
-  overflow: auto;
-}
-
-.right-bottom .math-block {
-  margin-bottom: 6px;
+  padding: 0;
+  font-size: 11px;
 }
 
 .modal-backdrop {
@@ -648,12 +835,42 @@ button:disabled {
 }
 
 @media (max-width: 1180px) {
+  .app-shell {
+    min-height: 100vh;
+  }
+
   .workspace {
     grid-template-columns: 1fr;
+    align-items: start;
+    overflow: visible;
+  }
+
+  .left-column,
+  .right-column {
+    overflow: visible;
+  }
+
+  .right-column {
+    grid-template-rows: auto auto;
   }
 
   .control-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .copy-option-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@container (max-width: 800px) {
+  .plot-content {
+    grid-template-columns: 1fr;
+    overflow: visible;
+  }
+
+  .plot-fit-result {
+    overflow: visible;
   }
 }
 
@@ -673,10 +890,10 @@ button:disabled {
   }
 
   .grid-shell {
-    min-height: 380px;
+    height: 300px;
+    min-height: 300px;
   }
 
-  .stat-row,
   .control-grid {
     grid-template-columns: 1fr;
   }

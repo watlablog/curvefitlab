@@ -1,8 +1,8 @@
 import { Download, FileWarning } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { computePlotScale, formatTick, type PlotBounds, type PlotScale } from "../plot/plotScale";
 import type { AxisLabels, CurvePoint, FitResult, Point } from "../types";
-import { clamp, escapeHtml } from "../utils/format";
+import { escapeHtml } from "../utils/format";
 
 type GraphProps = {
   points: Point[];
@@ -10,16 +10,17 @@ type GraphProps = {
   fitResult: FitResult | null;
   error: string | null;
   axisLabels: AxisLabels;
+  children?: ReactNode;
 };
 
-const GRAPH_WIDTH = 720;
-const GRAPH_HEIGHT = 720;
-const MARGIN = { left: 78, right: 56, top: 58, bottom: 68 };
+const GRAPH_WIDTH = 760;
+const GRAPH_HEIGHT = 594;
+const MARGIN = { left: 62, right: 28, top: 58, bottom: 76 };
 
-export function PublicationGraph({ points, fitCurve, fitResult, error, axisLabels }: GraphProps) {
+export function PublicationGraph({ points, fitCurve, fitResult, error, axisLabels, children }: GraphProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const wrapRef = useRef<HTMLDivElement | null>(null);
-  const [size, setSize] = useState({ width: 500, height: 500 });
+  const [size, setSize] = useState({ width: 560, height: 438 });
 
   const targetTicks = size.width < 420 ? 5 : 6;
   const scale = useMemo(() => computePlotScale(points, fitCurve, targetTicks, targetTicks), [fitCurve, points, targetTicks]);
@@ -30,9 +31,9 @@ export function PublicationGraph({ points, fitCurve, fitResult, error, axisLabel
     const element = wrapRef.current;
     if (!element) return;
     const observer = new ResizeObserver(([entry]) => {
-      const width = Math.max(entry.contentRect.width, 320);
-      const side = clamp(width, 360, 500);
-      setSize({ width: side, height: side });
+      const width = Math.max(1, Math.round(entry.contentRect.width));
+      const height = Math.max(1, Math.round(entry.contentRect.height));
+      setSize((current) => (current.width === width && current.height === height ? current : { width, height }));
     });
     observer.observe(element);
     return () => observer.disconnect();
@@ -73,14 +74,17 @@ export function PublicationGraph({ points, fitCurve, fitResult, error, axisLabel
         </div>
       ) : null}
 
-      <div ref={wrapRef} className="plot-frame">
-        <canvas ref={canvasRef} width={size.width} height={size.height} />
-        <svg className="plot-overlay" viewBox={`0 0 ${size.width} ${size.height}`} aria-label="Curve fit plot">
-          <AxesOverlay width={size.width} height={size.height} scale={scale} hasFit={hasFit} axisLabels={axisLabels} />
-        </svg>
-        {points.length === 0 || error ? (
-          <div className="plot-message">{error ?? "Paste numeric x-y data to draw the graph."}</div>
-        ) : null}
+      <div className="plot-content">
+        <div ref={wrapRef} className="plot-frame">
+          <canvas ref={canvasRef} width={size.width} height={size.height} />
+          <svg className="plot-overlay" viewBox={`0 0 ${size.width} ${size.height}`} aria-label="Curve fit plot">
+            <AxesOverlay width={size.width} height={size.height} scale={scale} hasFit={hasFit} axisLabels={axisLabels} />
+          </svg>
+          {points.length === 0 || error ? (
+            <div className="plot-message">{error ?? "Paste numeric x-y data to draw the graph."}</div>
+          ) : null}
+        </div>
+        {children}
       </div>
     </section>
   );
@@ -137,15 +141,15 @@ function AxesOverlay({
         {axisLabels.x}
       </text>
       <text
-        x={22}
+        x={18}
         y={height / 2}
         textAnchor="middle"
         className="axis-label"
-        transform={`rotate(-90 22 ${height / 2})`}>
+        transform={`rotate(-90 18 ${height / 2})`}>
         {axisLabels.y}
       </text>
       <g className="legend">
-        <circle cx={legendX} cy={legendY} r="3.5" fill="#111" fillOpacity="0.56" />
+        <circle cx={legendX} cy={legendY} r="3.5" fill="#fff" stroke="#111" strokeWidth="1.2" />
         <text x={legendX + 13} y={legendY + 4}>
           data
         </text>
@@ -156,7 +160,7 @@ function AxesOverlay({
               x2={legendX + 100}
               y1={legendY}
               y2={legendY}
-              stroke="#c52828"
+              stroke="#111"
               strokeWidth="2"
             />
             <text x={legendX + 110} y={legendY + 4}>
@@ -181,8 +185,8 @@ function drawCanvas(
   const ratio = window.devicePixelRatio || 1;
   canvas.width = Math.floor(width * ratio);
   canvas.height = Math.floor(height * ratio);
-  canvas.style.width = `${width}px`;
-  canvas.style.height = `${height}px`;
+  canvas.style.width = "100%";
+  canvas.style.height = "100%";
 
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
@@ -208,11 +212,15 @@ function drawScatter(
   height: number,
   bounds: PlotBounds,
 ) {
-  ctx.fillStyle = "rgba(0, 0, 0, 0.56)";
+  ctx.fillStyle = "#fff";
+  ctx.strokeStyle = "#111";
   if (points.length > 20_000) {
-    const size = 1.2;
+    const size = 2;
     for (const point of points) {
-      ctx.fillRect(scaleX(point.x, width, bounds) - size / 2, scaleY(point.y, height, bounds) - size / 2, size, size);
+      const x = scaleX(point.x, width, bounds) - size / 2;
+      const y = scaleY(point.y, height, bounds) - size / 2;
+      ctx.fillRect(x, y, size, size);
+      ctx.strokeRect(x, y, size, size);
     }
     return;
   }
@@ -222,6 +230,7 @@ function drawScatter(
     ctx.beginPath();
     ctx.arc(scaleX(point.x, width, bounds), scaleY(point.y, height, bounds), radius, 0, Math.PI * 2);
     ctx.fill();
+    ctx.stroke();
   }
 }
 
@@ -233,7 +242,7 @@ function drawFitCurve(
   bounds: PlotBounds,
 ) {
   if (fitCurve.length <= 1) return;
-  ctx.strokeStyle = "#c52828";
+  ctx.strokeStyle = "#111";
   ctx.lineWidth = 2;
   ctx.beginPath();
   fitCurve.forEach((point, index) => {
@@ -270,11 +279,11 @@ function createPlotSvg(
   const plotH = height - MARGIN.top - MARGIN.bottom;
   const clipId = "curvefitlab-plot-clip";
   const circles = points
-    .map((point) => `<circle cx="${tx(point.x)}" cy="${ty(point.y)}" r="${pointRadius}" fill="#111" fill-opacity="0.56"/>`)
+    .map((point) => `<circle cx="${tx(point.x)}" cy="${ty(point.y)}" r="${pointRadius}" fill="#fff" stroke="#111" stroke-width="1"/>`)
     .join("");
   const fitLine =
     fitCurve.length > 1
-      ? `<polyline points="${fitCurve.map((point) => `${tx(point.x)},${ty(point.y)}`).join(" ")}" fill="none" stroke="#c52828" stroke-width="2"/>`
+      ? `<polyline points="${fitCurve.map((point) => `${tx(point.x)},${ty(point.y)}`).join(" ")}" fill="none" stroke="#111" stroke-width="2"/>`
       : "";
   const legend = createLegendSvg(fitCurve.length > 1);
 
@@ -289,7 +298,7 @@ function createPlotSvg(
       return `<line x1="${MARGIN.left}" x2="${MARGIN.left + 7}" y1="${y}" y2="${y}" stroke="#111"/><line x1="${width - MARGIN.right}" x2="${width - MARGIN.right - 7}" y1="${y}" y2="${y}" stroke="#111"/><text x="${MARGIN.left - 12}" y="${Number(y) + 4}" text-anchor="end">${formatTick(tick, scale.yStep)}</text>`;
     }),
     `<text x="${width / 2}" y="${height - 18}" text-anchor="middle" font-size="18">${escapeHtml(axisLabels.x)}</text>`,
-    `<text x="22" y="${height / 2}" text-anchor="middle" font-size="18" transform="rotate(-90 22 ${height / 2})">${escapeHtml(axisLabels.y)}</text>`,
+    `<text x="18" y="${height / 2}" text-anchor="middle" font-size="18" transform="rotate(-90 18 ${height / 2})">${escapeHtml(axisLabels.y)}</text>`,
     fitResult ? `<text x="${width - MARGIN.right}" y="24" font-size="16" text-anchor="end">${escapeHtml(fitResult.modelName)}</text>` : "",
   ].join("");
 
@@ -308,12 +317,12 @@ function createLegendSvg(hasFit: boolean): string {
   const legendX = MARGIN.left;
   const legendY = MARGIN.top - 24;
   const parts = [
-    `<circle cx="${legendX}" cy="${legendY}" r="3.5" fill="#111" fill-opacity="0.56"/>`,
+    `<circle cx="${legendX}" cy="${legendY}" r="3.5" fill="#fff" stroke="#111" stroke-width="1.2"/>`,
     `<text x="${legendX + 13}" y="${legendY + 4}">data</text>`,
   ];
   if (hasFit) {
     parts.push(
-      `<line x1="${legendX + 63}" x2="${legendX + 100}" y1="${legendY}" y2="${legendY}" stroke="#c52828" stroke-width="2"/>`,
+      `<line x1="${legendX + 63}" x2="${legendX + 100}" y1="${legendY}" y2="${legendY}" stroke="#111" stroke-width="2"/>`,
       `<text x="${legendX + 110}" y="${legendY + 4}">fit</text>`,
     );
   }

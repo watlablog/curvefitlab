@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fitModel } from "./models";
+import { fitModel, getFitModel } from "./models";
 
 describe("least squares models", () => {
   it("fits y = 2x + 1 exactly with the linear model", () => {
@@ -23,5 +23,15 @@ describe("least squares models", () => {
     expect(fit.params[0].value).toBeCloseTo(3, 8);
     expect(fit.params[1].value).toBeCloseTo(-2, 8);
     expect(fit.params[2].value).toBeCloseTo(4, 8);
+  });
+
+  it("uses temperature notation for first-order rise and decay models", () => {
+    for (const modelId of ["first-rise", "first-decay"]) {
+      const model = getFitModel(modelId);
+      expect(model.axisLabels).toEqual({ x: "t", y: "T" });
+      expect(model.equationText).toBe("T = T_inf - (T_inf - T0) * exp(-t / tau)");
+      expect(model.equationLatex).toContain("T_{\\infty} - \\left(T_{\\infty} - T_0\\right)");
+      expect(model.parameterDefinitions.map((param) => param.key)).toEqual(["T_inf", "T0", "tau"]);
+    }
   });
 });

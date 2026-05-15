@@ -174,13 +174,13 @@ function internalModels(): InternalModel[] {
     nonlinearModel({
       id: "first-rise",
       name: "First-order Rise",
-      description: "First-order response for rising curves.",
-      axisLabels: { x: "t", y: "y" },
-      equationText: "y = y_inf - A * exp(-t / tau)",
-      equationLatex: "y = y_{\\infty} - A e^{-t/\\tau}",
+      description: "First-order temperature rise toward equilibrium.",
+      axisLabels: { x: "t", y: "T" },
+      equationText: "T = T_inf - (T_inf - T0) * exp(-t / tau)",
+      equationLatex: "T(t) = T_{\\infty} - \\left(T_{\\infty} - T_0\\right)e^{-t/\\tau}",
       parameterDefinitions: [
-        { key: "y_inf", labelText: "y_inf", labelLatex: "y_{\\infty}" },
-        { key: "A", labelText: "A", labelLatex: "A" },
+        { key: "T_inf", labelText: "T_inf", labelLatex: "T_{\\infty}" },
+        { key: "T0", labelText: "T0", labelLatex: "T_0" },
         { key: "tau", labelText: "tau", labelLatex: "\\tau" },
       ],
       defaultPointCount: 240,
@@ -189,25 +189,26 @@ function internalModels(): InternalModel[] {
         const range = xRange(points);
         const first = points[0].y;
         const last = points[points.length - 1].y;
-        return [last, last - first, Math.max(range / 3, 1e-9)];
+        return [last, first, Math.max(range / 3, 1e-9)];
       },
-      evaluate: (x, [yInf, a, tau]) => yInf - a * Math.exp(-x / Math.max(Math.abs(tau), 1e-12)),
-      fittedText: ([yInf, a, tau]) =>
-        `y = ${formatNumber(yInf)} - ${formatNumber(a)} * exp(-t / ${formatNumber(Math.abs(tau))})`,
-      fittedLatex: ([yInf, a, tau]) =>
-        `y = ${formatNumber(yInf)} - ${formatNumber(a)} e^{-t/${formatNumber(Math.abs(tau))}}`,
-      clampParams: ([yInf, a, tau]) => [yInf, a, Math.max(Math.abs(tau), 1e-12)],
+      evaluate: (x, [tInf, t0, tau]) =>
+        tInf - (tInf - t0) * Math.exp(-x / Math.max(Math.abs(tau), 1e-12)),
+      fittedText: ([tInf, t0, tau]) =>
+        `T = ${formatNumber(tInf)} - (${formatNumber(tInf)} - ${formatNumber(t0)}) * exp(-t / ${formatNumber(Math.abs(tau))})`,
+      fittedLatex: ([tInf, t0, tau]) =>
+        `T = ${formatNumber(tInf)} - \\left(${formatNumber(tInf)} - ${formatNumber(t0)}\\right)e^{-t/${formatNumber(Math.abs(tau))}}`,
+      clampParams: ([tInf, t0, tau]) => [tInf, t0, Math.max(Math.abs(tau), 1e-12)],
     }),
     nonlinearModel({
       id: "first-decay",
       name: "First-order Decay",
-      description: "First-order response for falling curves.",
-      axisLabels: { x: "t", y: "y" },
-      equationText: "y = y_inf + A * exp(-t / tau)",
-      equationLatex: "y = y_{\\infty} + A e^{-t/\\tau}",
+      description: "First-order temperature decay toward equilibrium.",
+      axisLabels: { x: "t", y: "T" },
+      equationText: "T = T_inf - (T_inf - T0) * exp(-t / tau)",
+      equationLatex: "T(t) = T_{\\infty} - \\left(T_{\\infty} - T_0\\right)e^{-t/\\tau}",
       parameterDefinitions: [
-        { key: "y_inf", labelText: "y_inf", labelLatex: "y_{\\infty}" },
-        { key: "A", labelText: "A", labelLatex: "A" },
+        { key: "T_inf", labelText: "T_inf", labelLatex: "T_{\\infty}" },
+        { key: "T0", labelText: "T0", labelLatex: "T_0" },
         { key: "tau", labelText: "tau", labelLatex: "\\tau" },
       ],
       defaultPointCount: 240,
@@ -216,14 +217,15 @@ function internalModels(): InternalModel[] {
         const range = xRange(points);
         const first = points[0].y;
         const last = points[points.length - 1].y;
-        return [last, first - last, Math.max(range / 3, 1e-9)];
+        return [last, first, Math.max(range / 3, 1e-9)];
       },
-      evaluate: (x, [yInf, a, tau]) => yInf + a * Math.exp(-x / Math.max(Math.abs(tau), 1e-12)),
-      fittedText: ([yInf, a, tau]) =>
-        `y = ${formatNumber(yInf)} + ${formatNumber(a)} * exp(-t / ${formatNumber(Math.abs(tau))})`,
-      fittedLatex: ([yInf, a, tau]) =>
-        `y = ${formatNumber(yInf)} + ${formatNumber(a)} e^{-t/${formatNumber(Math.abs(tau))}}`,
-      clampParams: ([yInf, a, tau]) => [yInf, a, Math.max(Math.abs(tau), 1e-12)],
+      evaluate: (x, [tInf, t0, tau]) =>
+        tInf - (tInf - t0) * Math.exp(-x / Math.max(Math.abs(tau), 1e-12)),
+      fittedText: ([tInf, t0, tau]) =>
+        `T = ${formatNumber(tInf)} - (${formatNumber(tInf)} - ${formatNumber(t0)}) * exp(-t / ${formatNumber(Math.abs(tau))})`,
+      fittedLatex: ([tInf, t0, tau]) =>
+        `T = ${formatNumber(tInf)} - \\left(${formatNumber(tInf)} - ${formatNumber(t0)}\\right)e^{-t/${formatNumber(Math.abs(tau))}}`,
+      clampParams: ([tInf, t0, tau]) => [tInf, t0, Math.max(Math.abs(tau), 1e-12)],
     }),
     nonlinearModel({
       id: "gaussian",

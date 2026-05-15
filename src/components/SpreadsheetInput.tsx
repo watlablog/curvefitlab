@@ -214,8 +214,8 @@ export function SpreadsheetInput({
           smoothScrollY
           width="100%"
           height="100%"
-          rowHeight={24}
-          headerHeight={28}
+          rowHeight={20}
+          headerHeight={24}
           freezeColumns={0}
           getCellsForSelection
           keybindings={{ paste: false }}
