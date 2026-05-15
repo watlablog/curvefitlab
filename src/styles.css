@@ -56,6 +56,17 @@ button:disabled {
   max-width: 1720px;
 }
 
+.brand-wordmark {
+  min-width: 0;
+}
+
+.brand-title-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
 .app-header h1 {
   margin: 0;
   font-size: 22px;
@@ -63,11 +74,75 @@ button:disabled {
   letter-spacing: 0;
 }
 
+.app-version {
+  color: #97a6bd;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+}
+
 .app-header p,
 .panel-header p {
   margin: 3px 0 0;
   color: #97a6bd;
   font-size: 12px;
+}
+
+.header-actions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 0;
+}
+
+.support-links {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  min-width: 0;
+  padding: 3px 5px 3px 10px;
+  border: 1px solid rgba(104, 126, 160, 0.35);
+  border-radius: 999px;
+  background: rgba(13, 22, 35, 0.62);
+  color: #97a6bd;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.support-links a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 24px;
+  padding: 0 8px;
+  border-radius: 999px;
+  color: #e6edf7;
+  line-height: 1;
+  text-decoration: none;
+  transition:
+    background 160ms ease,
+    color 160ms ease,
+    transform 160ms ease;
+}
+
+.support-links a:hover {
+  color: #d9e9ff;
+  background: rgba(64, 126, 255, 0.16);
+  transform: translateY(-1px);
+}
+
+.support-links a:focus-visible {
+  outline: 2px solid rgba(109, 157, 255, 0.85);
+  outline-offset: 2px;
+}
+
+.support-links svg {
+  flex: 0 0 auto;
 }
 
 .status-pill {
@@ -883,6 +958,24 @@ button:disabled {
   .panel-header {
     align-items: stretch;
     flex-direction: column;
+  }
+
+  .header-actions {
+    align-items: stretch;
+    flex-direction: column;
+    width: 100%;
+  }
+
+  .support-links {
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    width: 100%;
+    border-radius: 16px;
+    white-space: normal;
+  }
+
+  .support-copy {
+    flex: 1 1 100%;
   }
 
   .button-row {

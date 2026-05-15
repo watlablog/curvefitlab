@@ -1,4 +1,4 @@
-import { Activity, Copy, RotateCcw, SquareFunction } from "lucide-react";
+import { Activity, Copy, ExternalLink, Github, RotateCcw, SquareFunction } from "lucide-react";
 import {
   useCallback,
   useEffect,
@@ -255,14 +255,42 @@ export default function App() {
 
   return (
     <div className="app-shell">
-      <header className="app-header">
-        <div>
-          <h1>CurvefitLab</h1>
+      <header className="app-header" aria-labelledby="app-title">
+        <div className="brand-wordmark">
+          <div className="brand-title-row">
+            <h1 id="app-title">CurvefitLab</h1>
+            <span className="app-version" aria-label="Application version">
+              v{__APP_VERSION__}
+            </span>
+          </div>
           <p>Engineering curve fitting in your browser.</p>
         </div>
-        <div className="status-pill">
-          <Activity size={16} />
-          <span>{isComputing ? "Computing" : "Browser only"}</span>
+        <div className="header-actions">
+          <nav className="support-links" aria-label="Project support links">
+            <span className="support-copy">Requests and bug reports are welcome here.</span>
+            <a
+              href="https://github.com/watlablog/curvefitlab"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="GitHub repository"
+            >
+              <Github size={15} aria-hidden="true" />
+              <span>GitHub: watlablog</span>
+            </a>
+            <a
+              href="https://x.com/watlablog/"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="X profile"
+            >
+              <ExternalLink size={15} aria-hidden="true" />
+              <span>@watlablog</span>
+            </a>
+          </nav>
+          <div className="status-pill">
+            <Activity size={16} />
+            <span>{isComputing ? "Computing" : "Browser only"}</span>
+          </div>
         </div>
       </header>
 
